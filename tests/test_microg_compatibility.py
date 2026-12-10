@@ -71,7 +71,7 @@ class MicroGCompatibilityTest(unittest.TestCase):
     def setUpClass(cls):
         cls.catalog = load_catalog()
         cls.lock, cls.digest = load_canonical_lock(
-            ROOT / 'locks' / 'microg-v0.3.17.252432.json')
+            ROOT / 'locks' / 'microg-v0.3.18.252432.json')
 
     def test_api_36_and_37_resolve_as_experimental_with_real_catalog_and_lock(self):
         for api in (36, 37):

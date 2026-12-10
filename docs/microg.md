@@ -14,11 +14,11 @@ source and every verified output archive's `post-sdk-level`.
 
 ## ModOS Companion variant
 
-`locks/microg-v0.3.17.252432-modos.json` is the same release with one change:
-the Companion (`com.android.vending`) is ModOS's build of the same tag plus its
+`locks/microg-v0.3.18.252432-modos.json` uses the official Services APK but preserves the existing optional Companion:
+the Companion (`com.android.vending`) is ModOS's build of v0.3.17.252432 plus its
 list-valued billing flag fix, signed with the owner's key. It is hosted as a
 release asset of this repository. The adapter accepts exactly two Companion
-identities, official (signer `9bd067…14165`, versionCode 84022634) or ModOS
+identities, official (signer `9bd067…14165`, versionCode 84022636) or ModOS
 (signer `d30b31…0bef`, versionCode 84022635). Services must always carry the
 official signer. A ROM using the ModOS Companion also needs ModOS's
 `MICROG_SPOOF_PATCH`, because LineageOS only spoofs signatures for the official
@@ -26,10 +26,10 @@ microG certificate.
 
 ## Reviewed release
 
-The checked-in lock pins microG `v0.3.17.252432`:
+The checked-in lock pins microG `v0.3.18.252432`:
 
-- `com.google.android.gms` versionCode `252432034`
-- `com.android.vending` versionCode `84022634`
+- `com.google.android.gms` versionCode `252432036`
+- `com.android.vending` versionCode `84022636`
 
 Normal locked-artifact fetch/verify checks exact size, SHA-256, package name,
 versionCode, and the single official microG APK signer before the adapter sees
@@ -44,7 +44,7 @@ An explicit denial satisfies permission-policy accounting without granting
 microG access to system-service diagnostic dumps. Privileged-permission
 enforcement, APK signer checks, and the remaining grants are unchanged.
 The regression verifies the XML actually passed to the product installer.
-The owner subsequently reported that the repaired Android 17 rootless OTA
+The prior qualification was against v0.3.17.252432. The owner subsequently reported that the repaired Android 17 rootless OTA
 booted and worked well. Post-repair ADB diagnostics, complete microG functional
 checks, physical Magisk boot and a later OTA persistence cycle remain unobserved;
 see the qualification record for that distinction.
@@ -54,8 +54,8 @@ constants, and privileged/default-permission policy. ModOS Renovate tracks the r
 automerge. Generate a candidate lock from the explicit official release with:
 
 ```sh
-uv run python tools/update_microg_lock.py --release v0.3.17.252432 \
-  --cache .cache/microg --output locks/microg-v0.3.17.252432.json
+uv run python tools/update_microg_lock.py --release v0.3.18.252432 \
+  --cache .cache/microg --output locks/microg-v0.3.18.252432.json
 ```
 
 The updater verifies both APK signatures against the unchanged official signer,
