@@ -137,18 +137,152 @@ index 10da0ee..fcab08e 100644
      }
  
 diff --git a/avbroot/src/cli/ota.rs b/avbroot/src/cli/ota.rs
-index 82145cb..4be4432 100644
+index 82145cb..7df335e 100644
 --- a/avbroot/src/cli/ota.rs
 +++ b/avbroot/src/cli/ota.rs
-@@ -1020,6 +1020,7 @@ fn patch_ota_payload(
+@@ -1006,6 +1006,132 @@ pub fn recow_image(
+     Ok(())
+ }
+ 
++/// Stage a physical modem partition without affecting the AVB or care-map partition set.
++fn stage_modem(manifest: &mut DeltaArchiveManifest, path: &Path) -> Result<InputFile> {
++    let name = "modem";
++    if manifest
++        .partitions
++        .iter()
++        .any(|partition| partition.partition_name == name)
++    {
++        bail!("Cannot add modem: source already includes it");
++    }
++    if manifest
++        .dynamic_partition_metadata
++        .as_ref()
++        .is_some_and(|metadata| {
++            metadata
++                .groups
++                .iter()
++                .any(|group| group.partition_names.iter().any(|p| p == name))
++        })
++    {
++        bail!("Cannot add modem as a dynamic partition");
++    }
++    let file = File::open(path).with_context(|| format!("Failed to open modem image: {path:?}"))?;
++    let metadata = file.metadata()?;
++    let block_size = u64::from(manifest.block_size());
++    if !metadata.is_file()
++        || metadata.len() == 0
++        || block_size == 0
++        || metadata.len() % block_size != 0
++    {
++        bail!("Modem image must be a nonempty regular file aligned to the payload block size");
++    }
++    manifest
++        .partitions
++        .push(crate::protobuf::chromeos_update_engine::PartitionUpdate {
++            partition_name: name.to_owned(),
++            ..Default::default()
++        });
++    Ok(InputFile {
++        file: Arc::new(file),
++        state: InputFileState::External,
++    })
++}
++
++#[cfg(test)]
++mod modem_tests {
++    use super::*;
++    use crate::protobuf::chromeos_update_engine::{
++        DynamicPartitionGroup, DynamicPartitionMetadata, PartitionUpdate,
++    };
++
++    #[test]
++    fn modem_is_added_once_and_preserves_existing_entries() -> Result<()> {
++        let image = NamedTempFile::new()?;
++        image.as_file().set_len(4096)?;
++        let boot = PartitionUpdate {
++            partition_name: "boot".to_owned(),
++            ..Default::default()
++        };
++        let mut manifest = DeltaArchiveManifest {
++            block_size: Some(4096),
++            partitions: vec![boot.clone()],
++            ..Default::default()
++        };
++        stage_modem(&mut manifest, image.path())?;
++        assert_eq!(manifest.partitions.len(), 2);
++        assert_eq!(manifest.partitions[0], boot);
++        assert_eq!(manifest.partitions[1].partition_name, "modem");
++
++        assert!(stage_modem(&mut manifest, image.path()).is_err());
++        assert_eq!(manifest.partitions.len(), 2);
++        Ok(())
++    }
++
++    #[test]
++    fn staged_modem_compresses_and_extracts_as_a_full_physical_image() -> Result<()> {
++        let image = NamedTempFile::new()?;
++        let original = vec![0x5a; 8192];
++        std::fs::write(image.path(), &original)?;
++        let mut header = PayloadHeader {
++            version: 2,
++            manifest: DeltaArchiveManifest {
++                block_size: Some(4096),
++                ..Default::default()
++            },
++            metadata_signature_size: 0,
++            blob_offset: 0,
++        };
++        let mut modem = stage_modem(&mut header.manifest, image.path())?;
++        let cancel = AtomicBool::new(false);
++        compress_image("modem", &mut modem.file, &mut header, None, &cancel)?;
++        let partition = &header.manifest.partitions[0];
++        assert!(!partition.operations.is_empty());
++        assert_eq!(partition.new_partition_info.as_ref().unwrap().size(), 8192);
++        assert!(partition.estimate_cow_size.is_none());
++        let extracted = NamedTempFile::new()?;
++        payload::extract_image(&*modem.file, extracted.as_file(), &header, "modem", &cancel)?;
++        assert_eq!(std::fs::read(extracted.path())?, original);
++        Ok(())
++    }
++
++    #[test]
++    fn rejects_invalid_size_and_dynamic_modem() -> Result<()> {
++        let image = NamedTempFile::new()?;
++        let mut manifest = DeltaArchiveManifest {
++            block_size: Some(4096),
++            ..Default::default()
++        };
++        assert!(stage_modem(&mut manifest, image.path()).is_err());
++        image.as_file().set_len(4097)?;
++        assert!(stage_modem(&mut manifest, image.path()).is_err());
++        image.as_file().set_len(4096)?;
++        manifest.dynamic_partition_metadata = Some(DynamicPartitionMetadata {
++            groups: vec![DynamicPartitionGroup {
++                name: "shared".to_owned(),
++                partition_names: vec!["modem".to_owned()],
++                ..Default::default()
++            }],
++            ..Default::default()
++        });
++        assert!(stage_modem(&mut manifest, image.path()).is_err());
++        assert!(manifest.partitions.is_empty());
++        Ok(())
++    }
++}
++
+ #[allow(clippy::too_many_arguments)]
+ fn patch_ota_payload(
+     payload: &(dyn ReadAt + Sync),
+@@ -1020,6 +1146,8 @@ fn patch_ota_payload(
      key_ota: &SigningPrivateKey,
      cert_ota: &Certificate,
      method: SigningMethod,
 +    expected_care_map: Option<&CareMap>,
++    add_modem: Option<&Path>,
      cancel_signal: &AtomicBool,
  ) -> Result<(PayloadHeader, String, CareMap)> {
      let mut header = PayloadHeader::from_reader(UserPosFile::new(payload))
-@@ -1144,7 +1145,7 @@ fn patch_ota_payload(
+@@ -1144,7 +1272,7 @@ fn patch_ota_payload(
  
      // Compute care map. For unmodified images still in the original payload,
      // this only requires extracting the chunks containing the AVB metadata.
@@ -157,7 +291,21 @@ index 82145cb..4be4432 100644
          payload,
          input_files
              .iter()
-@@ -1166,9 +1167,13 @@ fn patch_ota_payload(
+@@ -1154,6 +1282,13 @@ fn patch_ota_payload(
+     )
+     .context("Failed to generate new care map")?;
+ 
++    // The modem is not an AVB filesystem. Insert it only after deriving the
++    // care map, then use the same compression and payload signing as other images.
++    if let Some(path) = add_modem {
++        let input = stage_modem(&mut header.manifest, path)?;
++        input_files.insert("modem".to_owned(), input);
++    }
++
+     // Drop all unmodified images. We only want to compress modified images.
+     // For recowed images, the payload header was already updated with the new
+     // estimate. The actual data can be copied from the original payload.
+@@ -1166,9 +1301,13 @@ fn patch_ota_payload(
                  &name,
                  &mut input_file.file,
                  &mut header,
@@ -174,7 +322,7 @@ index 82145cb..4be4432 100644
                      if name == *system_target && !external_images.contains_key(&name) {
                          Some(system_ranges)
                      } else {
-@@ -1185,6 +1190,13 @@ fn patch_ota_payload(
+@@ -1185,6 +1324,13 @@ fn patch_ota_payload(
          })
          .collect::<Result<HashMap<_, _>>>()?;
  
@@ -188,23 +336,25 @@ index 82145cb..4be4432 100644
      info!("Generating new OTA payload");
  
      let mut payload_writer = PayloadWriter::new(writer, header.clone(), key_ota.clone(), method)
-@@ -1296,6 +1308,7 @@ fn patch_ota_zip(
+@@ -1296,6 +1442,8 @@ fn patch_ota_zip(
      key_ota: &SigningPrivateKey,
      cert_ota: &Certificate,
      method: SigningMethod,
 +    expected_care_map: Option<&CareMap>,
++    add_modem: Option<&Path>,
      cancel_signal: &AtomicBool,
  ) -> Result<(OtaMetadata, u64)> {
      struct InputEntry {
-@@ -1491,6 +1504,7 @@ fn patch_ota_zip(
+@@ -1491,6 +1639,8 @@ fn patch_ota_zip(
                      key_ota,
                      cert_ota,
                      method,
 +                    expected_care_map,
++                    add_modem,
                      cancel_signal,
                  )
                  .with_context(|| format!("Failed to patch payload: {path}"))?;
-@@ -1620,6 +1634,15 @@ fn verify_partition_hashes(
+@@ -1620,6 +1770,15 @@ fn verify_partition_hashes(
          let file =
              File::open(&path).with_context(|| format!("Failed to open for reading: {path:?}"))?;
  
@@ -220,7 +370,7 @@ index 82145cb..4be4432 100644
          let mut writer = HashingWriter::new(
              io::sink(),
              ring::digest::Context::new(&ring::digest::SHA256),
-@@ -1777,6 +1800,16 @@ pub fn patch_subcommand(cli: &PatchCli, cancel_signal: &AtomicBool) -> Result<()
+@@ -1777,6 +1936,16 @@ pub fn patch_subcommand(cli: &PatchCli, cancel_signal: &AtomicBool) -> Result<()
      };
      let mut zip_writer = ZipArchiveWriter::new(signing_writer);
  
@@ -237,15 +387,16 @@ index 82145cb..4be4432 100644
      let (metadata, payload_metadata_size) = patch_ota_zip(
          &raw_reader,
          &zip_reader,
-@@ -1792,6 +1825,7 @@ pub fn patch_subcommand(cli: &PatchCli, cancel_signal: &AtomicBool) -> Result<()
+@@ -1792,6 +1961,8 @@ pub fn patch_subcommand(cli: &PatchCli, cancel_signal: &AtomicBool) -> Result<()
          &key_ota,
          &cert_ota,
          cli.signing_method,
 +        expected_care_map.as_ref(),
++        cli.add_modem.as_deref(),
          cancel_signal,
      )
      .context("Failed to patch OTA zip")?;
-@@ -2132,6 +2166,11 @@ pub fn extract_subcommand(cli: &ExtractCli, cancel_signal: &AtomicBool) -> Resul
+@@ -2132,6 +2303,11 @@ pub fn extract_subcommand(cli: &ExtractCli, cancel_signal: &AtomicBool) -> Resul
  }
  
  pub fn verify_subcommand(cli: &VerifyCli, cancel_signal: &AtomicBool) -> Result<()> {
@@ -257,7 +408,7 @@ index 82145cb..4be4432 100644
      let mut errors = 0;
  
      macro_rules! fail_later {
-@@ -2335,14 +2374,27 @@ pub fn verify_subcommand(cli: &VerifyCli, cancel_signal: &AtomicBool) -> Result<
+@@ -2335,14 +2511,27 @@ pub fn verify_subcommand(cli: &VerifyCli, cancel_signal: &AtomicBool) -> Result<
          }
      }
  
@@ -287,7 +438,7 @@ index 82145cb..4be4432 100644
  
          if *care_map != expected {
              fail_later!("Care map does not match:\nActual: {care_map:#?}\nExpected: {expected:#?}");
-@@ -2355,6 +2407,80 @@ pub fn verify_subcommand(cli: &VerifyCli, cancel_signal: &AtomicBool) -> Result<
+@@ -2355,6 +2544,80 @@ pub fn verify_subcommand(cli: &VerifyCli, cancel_signal: &AtomicBool) -> Result<
          bail!("Encountered {errors} error(s) during verification");
      }
  
@@ -368,7 +519,7 @@ index 82145cb..4be4432 100644
      Ok(())
  }
  
-@@ -2441,6 +2567,11 @@ pub struct RootGroup {
+@@ -2441,6 +2704,11 @@ pub struct RootGroup {
  /// Patch a full OTA.
  #[derive(Debug, Parser)]
  pub struct PatchCli {
@@ -380,7 +531,20 @@ index 82145cb..4be4432 100644
      /// Patch to original OTA zip.
      #[arg(short, long, value_name = "FILE", value_parser, help_heading = HEADING_PATH)]
      pub input: PathBuf,
-@@ -2741,6 +2872,16 @@ pub struct ExtractCli {
+@@ -2557,6 +2825,12 @@ pub struct PatchCli {
+     )]
+     pub replace: Vec<OsString>,
+ 
++    /// Add a separately authenticated raw physical modem image to a full OTA
++    /// that does not already contain modem. Device and slot compatibility must
++    /// be verified by the caller.
++    #[arg(long, value_name = "FILE", value_parser, help_heading = HEADING_PATH)]
++    pub add_modem: Option<PathBuf>,
++
+     /// Re-sign unmodified partition image.
+     ///
+     /// Modified partition images are always re-signed. This option forces the
+@@ -2741,6 +3015,16 @@ pub struct ExtractCli {
  /// This includes both the whole-file signature and the payload signature.
  #[derive(Debug, Parser)]
  pub struct VerifyCli {
