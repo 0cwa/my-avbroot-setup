@@ -24,6 +24,23 @@ def load(name):
     return module
 
 
+def make_echo_fixture(binary: Path) -> None:
+    # Produce a real ELF test program. On some hosted runners, /bin/echo is
+    # a dispatch shim rather than a standalone echo executable.
+    subprocess.run(
+        ['cc', '-x', 'c', '-o', str(binary), '-'],
+        input=(
+            '#include <stdio.h>\n'
+            'int main(int argc, char **argv) {\n'
+            '  if (argc != 2) return 2;\n'
+            '  return puts(argv[1]) < 0;\n'
+            '}\n'
+        ),
+        text=True,
+        check=True,
+    )
+
+
 class DevelopmentRunnerTests(unittest.TestCase):
     def test_sealed_execution_rejects_replaced_bytes_despite_forged_receipt(self):
         if not (MODOS / 'src' / 'bootstrap_archive.py').is_file():
@@ -31,7 +48,7 @@ class DevelopmentRunnerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             work = Path(directory)
             binary = work / 'candidate'
-            shutil.copyfile('/bin/echo', binary)
+            make_echo_fixture(binary)
             data = binary.read_bytes()
             prefix = ['/usr/bin/python3', str(TOOLS / 'dev_tool_runner.py'),
                 '--modos-repo', str(MODOS), '--bootstrap-workdir', str(work),
@@ -103,6 +120,8 @@ class DevelopmentRunnerTests(unittest.TestCase):
         for supplied_cargo, supplied_rustup in ((False, False), (True, False), (False, True), (True, True), ('shared', False)):
             with tempfile.TemporaryDirectory() as directory:
                 work = Path(directory) / 'fresh-build'
+                echo = Path(directory) / 'echo-fixture'
+                make_echo_fixture(echo)
                 lock = b'reviewed lock bytes'
                 manifest = {'repository': 'https://github.com/chenxiaolong/avbroot.git',
                             'base_commit': '1' * 40, 'rust_toolchain': '1.99.0',
@@ -125,7 +144,7 @@ class DevelopmentRunnerTests(unittest.TestCase):
                     elif Path(command[0]).name == 'cargo' and command[1] == 'build':
                         target = kwargs['cwd'] / 'target' / 'release'
                         target.mkdir(parents=True)
-                        shutil.copyfile('/bin/echo', target / 'avbroot')
+                        shutil.copyfile(echo, target / 'avbroot')
                         (target / 'discard-me').write_bytes(b'compilation intermediate')
 
                 with mock.patch.object(builder, 'load_source', return_value=(manifest, b'patch', 'reviewed')), \
