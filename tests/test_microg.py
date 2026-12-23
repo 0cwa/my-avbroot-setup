@@ -366,7 +366,7 @@ class MicroGAdapterTest(unittest.TestCase):
 
     def test_checked_in_lock_matches_reviewed_release(self) -> None:
         lock, _ = load_canonical_lock(
-            Path('locks/microg-v0.3.17.252432.json')
+            Path('locks/microg-v0.3.18.252432.json')
         )
         self.assertEqual(('microg',), tuple(module.id for module in lock.modules))
         module = lock.modules[0]
@@ -380,14 +380,14 @@ class MicroGAdapterTest(unittest.TestCase):
             'companion-apk': (
                 'com.android.vending',
                 COMPANION_VERSION_CODE,
-                4210169,
-                '9b8616011cc8f026bcbbe094df850794abb9d6d9f23214d7a8f8c4d1033ea012',
+                4212484,
+                '3f1bde2f72bca746fbb53b61a32c2a85fcb026f886ee96d6fe9a05de9a6c6d5b',
             ),
             'gmscore-apk': (
                 'com.google.android.gms',
                 GMSCORE_VERSION_CODE,
-                108113833,
-                'e5e6cba078bdec812b5450599350e5c1a12c8b7438da5bf77123af170f8c1a35',
+                108520063,
+                '1094fa60ace2367ac52bd08d1bd4f33fa8144ba930e355121b28234b8ebbf382',
             ),
         }
         for artifact_id, (package, version, size, digest) in expected.items():
@@ -456,8 +456,8 @@ class MicroGAdapterTest(unittest.TestCase):
             MicroGModule(ctx)
 
     def test_modos_lock_swaps_only_the_companion(self) -> None:
-        official, _ = load_canonical_lock(Path('locks/microg-v0.3.17.252432.json'))
-        modos, _ = load_canonical_lock(Path('locks/microg-v0.3.17.252432-modos.json'))
+        official, _ = load_canonical_lock(Path('locks/microg-v0.3.18.252432.json'))
+        modos, _ = load_canonical_lock(Path('locks/microg-v0.3.18.252432-modos.json'))
         self.assertEqual(RELEASE, modos.modules[0].version)
         official_by_id = {a.id: a for a in official.modules[0].artifacts}
         modos_by_id = {a.id: a for a in modos.modules[0].artifacts}
