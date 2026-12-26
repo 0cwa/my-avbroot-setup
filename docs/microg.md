@@ -14,22 +14,26 @@ source and every verified output archive's `post-sdk-level`.
 
 ## ModOS Companion variant
 
-`locks/microg-v0.3.18.252432-modos.json` uses the official Services APK but preserves the existing optional Companion:
+`locks/microg-v0.3.19.252432-modos.json` uses the official Services APK but preserves the existing optional Companion:
 the Companion (`com.android.vending`) is ModOS's build of v0.3.17.252432 plus its
 list-valued billing flag fix, signed with the owner's key. It is hosted as a
 release asset of this repository. The adapter accepts exactly two Companion
-identities, official (signer `9bd067…14165`, versionCode 84022636) or ModOS
+identities, official (signer `9bd067…14165`, versionCode 85222538) or ModOS
 (signer `d30b31…0bef`, versionCode 84022635). Services must always carry the
 official signer. A ROM using the ModOS Companion also needs ModOS's
 `MICROG_SPOOF_PATCH`, because LineageOS only spoofs signatures for the official
 microG certificate.
 
+## Candidate release
+
+The 0.3.19 update includes upstream security fixes. The official Services APK is used by both locks; the ModOS Companion lock retains the exact previously deployed Companion signer, version and bytes. The official Companion is only for the standard profile; replacing the ModOS Companion with the differently signed official APK would break upgrade continuity. Candidate approval requires the CI APK identity checks and device/profile qualification. No new privilege grant is introduced.
+
 ## Reviewed release
 
-The checked-in lock pins microG `v0.3.18.252432`:
+The checked-in lock pins microG `v0.3.19.252432`:
 
-- `com.google.android.gms` versionCode `252432036`
-- `com.android.vending` versionCode `84022636`
+- `com.google.android.gms` versionCode `252432038`
+- `com.android.vending` versionCode `85222538`
 
 Normal locked-artifact fetch/verify checks exact size, SHA-256, package name,
 versionCode, and the single official microG APK signer before the adapter sees
@@ -54,8 +58,8 @@ constants, and privileged/default-permission policy. ModOS Renovate tracks the r
 automerge. Generate a candidate lock from the explicit official release with:
 
 ```sh
-uv run python tools/update_microg_lock.py --release v0.3.18.252432 \
-  --cache .cache/microg --output locks/microg-v0.3.18.252432.json
+uv run python tools/update_microg_lock.py --release v0.3.19.252432 \
+  --cache .cache/microg --output locks/microg-v0.3.19.252432.json
 ```
 
 The updater verifies both APK signatures against the unchanged official signer,

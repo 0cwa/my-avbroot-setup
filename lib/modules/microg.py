@@ -22,11 +22,11 @@ from lib.modules.verified import LockedAdapterContext, VerifiedArtifact
 
 
 MODULE_ID: Final = 'microg'
-RELEASE: Final = 'v0.3.18.252432'
+RELEASE: Final = 'v0.3.19.252432'
 GMSCORE_ARTIFACT_ID: Final = 'gmscore-apk'
 COMPANION_ARTIFACT_ID: Final = 'companion-apk'
-GMSCORE_VERSION_CODE: Final = 252432036
-COMPANION_VERSION_CODE: Final = 84022636
+GMSCORE_VERSION_CODE: Final = 252432038
+COMPANION_VERSION_CODE: Final = 85222538
 # ModOS-built Companion: v0.3.17 plus ModOS's billing fix, signed with
 # the owner's key. Only the Companion may use this signer, and only with its own
 # version code; it requires a ROM with MICROG_SPOOF_PATCH to keep spoofing.
