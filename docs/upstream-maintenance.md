@@ -32,6 +32,16 @@ figures described a 2026-07-18 historical snapshot. They are not current
 figures. The detailed per-hunk disposition remains useful as history, but its
 opening baseline must not be read as a present-day delta.
 
+## December 23, 2026 signer continuity
+
+Upstream `79bc53b7ef168ecc40c26435f312aee7f5498146` adds the publisher's
+P-521 signing key. The replacement key was verified from the publisher's
+rotation commit `e697a3204fd522748037e4c104e63d0a53175fe0` using the previous
+Ed25519 Git signature. The compatible fork adapts this change to its
+legacy CLI module classes and data-only signer registry/manifests.
+Consumer adapters that explicitly pass one key still use just that key.
+No unrelated trust roots, module selection, or engine changes are included.
+
 ## Disposition for the cleanup work
 
 | Change | Disposition | Reason |

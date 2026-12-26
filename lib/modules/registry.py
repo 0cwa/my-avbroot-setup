@@ -17,6 +17,9 @@ MODULE_ID_PATTERN = re.compile(r'^[a-z][a-z0-9-]*$')
 
 SSH_SIGNER_CHENXIAOLONG = \
     'ssh-ed25519-sha256:Ct0HoRyrFLrnF9W+A/BKEiJmwx7yWkgaW/JvghKrboA'
+SSH_SIGNER_CHENXIAOLONG_P521 = (
+    'ssh-ecdsa-nistp521-sha256:+rwMcdKcCOqUuef+WQTNxDr2mxVzbbCYiUChZKPV5Jc'
+)
 FDROID_REPOSITORY_CERT_SHA256 = \
     '43238D512C1E5EB2D6569F4A3AFBF5523418B82E0A3ED1552770ABB9A9C9CCAB'
 FDROID_OPENPGP_PRIMARY = '37D2C98789D8311948394E3E41E7044E1DBA2E89'
@@ -49,7 +52,7 @@ def _chenxiaolong_adapter(
         constructor_module=f'lib.modules.{id}',
         constructor_name=constructor_name,
         verification_schemes=('ssh-signature',),
-        trusted_signers=(SSH_SIGNER_CHENXIAOLONG,),
+        trusted_signers=(SSH_SIGNER_CHENXIAOLONG, SSH_SIGNER_CHENXIAOLONG_P521),
         digest_required=False,
     )
 

@@ -265,8 +265,42 @@ digest_required = true
         verify.assert_called_once_with(
             Path('BCR-release.zip'),
             Path('BCR-release.zip.sig'),
-            modules.SSH_PUBLIC_KEY_CHENXIAOLONG,
+            modules.SSH_PUBLIC_KEYS_CHENXIAOLONG,
         )
+
+    def test_signed_zip_accepts_both_reviewed_key_types_and_rejects_other(self) -> None:
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            selected = []
+            signed = []
+            for name, alg in (
+                ('old', ['ed25519']),
+                ('new', ['ecdsa', '-b', '521']),
+                ('other', ['ed25519']),
+            ):
+                key = root / name
+                subprocess.run(
+                    ['ssh-keygen', '-q', '-t', *alg, '-N', '', '-f', str(key)],
+                    check=True,
+                )
+                public = key.with_suffix('.pub').read_text().split()
+                if name != 'other':
+                    selected.append(' '.join(public[:2]))
+                data = root / f'{name}.zip'
+                data.write_bytes(b'fixture only')
+                subprocess.run(
+                    ['ssh-keygen', '-Y', 'sign', '-f', str(key), '-n', 'file', str(data)],
+                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                )
+                signed.append((data, Path(f'{data}.sig')))
+            for data, signature in signed[:2]:
+                modules.verify_ssh_sig(data, signature, tuple(selected))
+            # The legacy one-key calling convention remains accepted.
+            modules.verify_ssh_sig(*signed[0], selected[0])
+            with self.assertRaises(subprocess.CalledProcessError):
+                modules.verify_ssh_sig(*signed[2], tuple(selected))
+            with self.assertRaises(subprocess.CalledProcessError):
+                modules.verify_ssh_sig(*signed[1], selected[0])
 
     def test_native_release_url_reaches_update_info_generator(self) -> None:
         output = Path('/fixture-output.zip')

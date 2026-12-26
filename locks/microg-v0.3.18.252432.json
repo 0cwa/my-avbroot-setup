@@ -1,0 +1,55 @@
+{
+  "modules": [
+    {
+      "artifacts": [
+        {
+          "allowed_origins": [
+            "https://github.com",
+            "https://release-assets.githubusercontent.com"
+          ],
+          "apk": {
+            "package_name": "com.android.vending",
+            "signer_sha256": "9bd06727e62796c0130eb6dab39b73157451582cbd138e86c468acc395d14165",
+            "version_code": 84022636
+          },
+          "archive": null,
+          "id": "companion-apk",
+          "immutable_url": "https://github.com/microg/GmsCore/releases/download/v0.3.18.252432/com.android.vending-84022636.apk",
+          "kind": "apk",
+          "legal": null,
+          "role": "injection-input",
+          "sha256": "3f1bde2f72bca746fbb53b61a32c2a85fcb026f886ee96d6fe9a05de9a6c6d5b",
+          "size": 4212484,
+          "source": null,
+          "source_verification": null,
+          "version": "84022636"
+        },
+        {
+          "allowed_origins": [
+            "https://github.com",
+            "https://release-assets.githubusercontent.com"
+          ],
+          "apk": {
+            "package_name": "com.google.android.gms",
+            "signer_sha256": "9bd06727e62796c0130eb6dab39b73157451582cbd138e86c468acc395d14165",
+            "version_code": 252432036
+          },
+          "archive": null,
+          "id": "gmscore-apk",
+          "immutable_url": "https://github.com/microg/GmsCore/releases/download/v0.3.18.252432/com.google.android.gms-252432036.apk",
+          "kind": "apk",
+          "legal": null,
+          "role": "injection-input",
+          "sha256": "1094fa60ace2367ac52bd08d1bd4f33fa8144ba930e355121b28234b8ebbf382",
+          "size": 108520063,
+          "source": null,
+          "source_verification": null,
+          "version": "252432036"
+        }
+      ],
+      "id": "microg",
+      "version": "v0.3.18.252432"
+    }
+  ],
+  "schema_version": 1
+}
